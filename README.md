@@ -1,193 +1,240 @@
-# FWIR-ATLAS-NATIVE-01
+# FWIR Atlas
 
-Native layer and coordinated Wapp delta for FWIR-ATLAS-WAPP-01. This directory is
-an overlay-compatible complete source tree, not a compiled or deployed application.
-Existing local JSON/Markdown exploration and stateless Fuddle review remain.
-RootLayout and MainFrame are byte-identical to WAPP-01.
+**See the structure, understand the semantics, and inspect the evidence behind a workflow.**
 
-## Scope and design
+FWIR Atlas is a visual exploration and assurance workbench for the **FUDD Workflow Intermediate Representation (FWIR)**. Developed as part of the Skills Factory project, it helps software engineers, AI agent developers, workflow designers and reviewers understand complex workflow specifications without having to navigate large JSON documents manually.
 
-* `skills.atlas` is the proposed Native package namespace; `fwiratlas` is the
-  deployment library identifier in `wappDef.yaml`. They serve different purposes.
-* The 12 Native reads are catalog, revisions, open, topology, states, state,
-  semantics, definition, assurance, source, compare, document. No execution,
-  publishing, writes from the Wapp, or validation verdict generation.
-* The catalog schema is an isolated integration projection, **not** a replacement
-  for the Skills Factory source of truth. No verified DB-04 storage schema was
-  available. Feed immutable revisions through a trusted ingestion adapter; replace
-  Statements/Read with authoritative catalog queries when its contract is agreed.
-* Each revision preserves original UTF-8 JSON bytes, JSONB for DB querying,
-  artifact SHA-256 and optionally source Markdown bytes. Hash of artifact bytes
-  is not a canonical semantic digest. No inferred release eligibility.
-* `workflowtb.uid` / `revisiontb.uid` are bigint; API identifiers are UUID strings.
-  A revision number is serialized as text (no JavaScript integer precision loss).
-* The SQL projection and parser cover the FWIR 0.1 specimen's `root.states` shape.
-  Hierarchical region lowering, full normative conformance, typed capability
-  binding and semantic equivalence are not implemented. `compare` is structural
-  Aeson equality (including metadata/provenance; ignores object key order), not
-  semantic equivalence. Definitions use server-specific zero-based indices and
-  stable alphabetical keys for maps, scoped to immutable revisions.
-* Route totals include all declared routes; goto counts are separately reported.
-  Recorded issues and missing goto observations are not compiler findings.
-* Lists are limited to 30 by default / 100 max. Catalog and revision lists have
-  lookahead pagination; offsets may shift if new shares are added/removed.
-  The first implementation reads and decodes one bounded document per operation;
-  it does not materialize a normalized topology index. Document storage is limited
-  to 2 MiB; serialized Native response to 4 MiB. The transport may be stricter.
-  Large topology results may be rejected rather than silently truncated.
+Atlas brings together interactive workflow graphs, semantic inspection, source provenance, recorded validation findings and revision comparison in a single web application.
 
-## Security and access — mandatory
+It is also a practical example of a **server-side, functional web application built with EasyWordy and Fuddle**, combining typed rendering, HTMX over WebSockets, Native Haskell operations and specialized browser graphics.
 
-The inspected EasyWordy main `src/Wapp/JSSupport.hs` currently calls
-`fct dbPool (execParams.params, Nothing)` for dynamic and static Native functions.
-There is no verified user identity at this ABI boundary. The Native library
-therefore only reads `atlas_catalog.shared_revisions`, a security-barrier view
-whose rows require an explicit share record. Private data stays inaccessible to
-this pool. The dedicated pool login must not own the schema, be a superuser, have
-base table privileges, or inherit the ingestion role. Do not grant shared access
-for confidential data. All Wapp users able to invoke this Native package with
-that pool may see all shared rows. Sharing is revocable for future reads, not for
-copies already delivered. An arbitrary browser user ID is never a principal.
+## Why FWIR Atlas?
 
-Before private/multi-tenant deployment, change the host to propagate trusted
-principal and Wapp/tenant context, and add authoritative revision-level checks
-inside every Native read, including both operands of compare. Do not use browser
-parameters to authorize access. Review host debug logging: current JSSupport
-logs request/native parameters, including the optional stateless review input.
-Keep confidential material out of this integration deployment. Restrict DB
-connection, pool, access and host exposure by the normal deployment mechanism.
+AI-assisted workflows can involve dozens or hundreds of states, conditional reactions, capabilities, data contracts, policies, approval gates and external dependencies. A diagram alone is not sufficient to understand what such a workflow declares, how its elements relate, or whether its specification is ready for implementation.
 
-## Integration
+Atlas makes these relationships visible and inspectable. It helps answer questions such as:
 
-1. Run `Natives/sql/001_catalog.sql` once in a disposable PostgreSQL 14+ database
-   as an administrative migration role (schema privileges and CREATEROLE needed).
-   `atlas_shared_reader` is a cluster-level NOLOGIN role; if already provisioned,
-   remove only its CREATE ROLE statement after checking it is appropriately
-   restricted. Use a new restricted login `atlas_wapp` (password via your normal
-   secure admin process) and grant `atlas_shared_reader` to it. Do not run the
-   migration as the Wapp login. Verify no other roles grant base table access.
-2. Add `Natives` to the same Stack package universe as EasyWordy. The public host
-   uses `lts-24.65`, `ew-general`, Hasql/Hasql-TH and `--enable-shared`; the supplied
-   `Natives/stack.yaml.example` is a template, not a lockfile. The actual workspace
-   dependency versions, RTS, compiler, package IDs and flags must match. Build
-   `stack build fwir-atlas-native` and `stack test fwir-atlas-native` from the host
-   workspace. Run the included test suite with its package directory as cwd.
-3. Verify `Natives/src/Wapp/Apps/FwirAtlas/ModulesDef.hs` against the local
-   `ew-general` registry and loader. Its nested export table and `ew_plugin_init`
-   follow the earlier ReView/CheckActai conventions; the companion registry
-   source was not available for direct verification. If the installed API uses
-   flat qualified exports or returns an ABI verdict, adapt this isolated module
-   to match the working plugin, and ensure registration failure is detected by
-   the existing loader. Do not load an unverified library into the live host.
-4. Use the existing FUDD plugin build/deployment procedure to install the library
-   for the `fwiratlas` identifier under configured `nativesRoot` (historical name
-   `libew-wapp-fwiratlas.so` / `.dylib`; confirm installed loader conventions).
-   Do not simply rename an arbitrary GHC shared object or bundle a different RTS.
-   Verify exported `ew_plugin_init`, dependency closure and package ABI.
-5. Configure `wappDef.yaml` DB host/name/login and password through the existing
-   deployment process. Keep DynRoutes first. Compile BuildPage and DynRoutes,
-   publish CSS/JS and register the new YAML. Do not add `.loaded` continuation
-   names to YAML. RootLayout and MainFrame remain unchanged.
-6. Browse Catalog in the Wapp. Use fixture IDs below to test all reads. The
-   catalog results are rendered by Fuddle; graph construction still runs in the
-   browser, after a separate explicit Load into explorer click. No local input is
-   transmitted by the catalog controls. Stored Markdown is visible in the server
-   Source view; graph source attachment remains the existing local-file mechanism.
+- How is the workflow organized, and which transitions connect its states?
+- Which events, cases, handoffs and control targets are declared?
+- Which capabilities, policies, predicates and data schemas are involved?
+- Where did a declaration originate in the source specification?
+- Which implementation gaps or validation findings have been recorded?
+- What changed between two revisions of the same workflow?
 
-## Fixture ingestion (trusted administrative operation)
+The objective is to improve the transparency, reviewability and engineering quality of AI-assisted workflows throughout their development lifecycle.
 
-From project root, using a disposable database and migration-owner connection
-through your usual psql environment (not the Wapp login):
+## Main capabilities
 
-```bash
-psql -X -v ON_ERROR_STOP=1 atlas_catalog -f Natives/sql/001_catalog.sql
-# Create the restricted login using normal administration, then:
-# GRANT atlas_shared_reader TO atlas_wapp;
+| Area | What Atlas provides |
+| --- | --- |
+| **Workflow exploration** | Interactive state and transition graphs, stage-based and network layouts, search, selection, zoom, pan and a minimap. |
+| **Structural route tracing** | Walk declared branches and highlight their paths without executing guards, capabilities or workflow operations. |
+| **Semantic inspection** | Explore capabilities, policies, predicates, invariants, knowledge, dependencies, schemas, signals, pure operations, data providers, parallel batches and extensions. |
+| **Assurance** | Examine recorded issues, blockers, warnings, dependencies and declared release eligibility. |
+| **Source provenance** | Navigate source references and Markdown line ranges; inspect source coverage and verify the attached source digest when available. |
+| **Workflow catalog** | Search shared workflow definitions, browse immutable revisions and inspect revision-scoped data using server-rendered views. |
+| **Revision comparison** | Identify added, removed and modified states and changes to top-level FWIR properties. |
+
+### Three ways to explore
+
+- **Catalog exploration:** Browse stored workflow revisions and retrieve inspection views through the Fuddle and Native layers. A stored revision can also be loaded into the interactive graph explorer.
+- **Local exploration:** Open an FWIR JSON file directly in the browser and optionally attach its original Markdown source. This mode does not upload the selected files to EasyWordy.
+- **Stateless server review:** Explicitly submit a bounded FWIR JSON document for server-side inspection without adding it to the persistent catalog. This mode sends the submitted JSON to the server.
+
+The local explorer is particularly useful for inspecting newly generated specimens before adding them to a shared development catalog. Its client-side semantic rendering is an intentional exception to the server-side Wapp model, preserving local document handling.
+
+## Atlas within Skills Factory
+
+Skills Factory develops the foundations for representing, engineering and operationalizing AI-assisted skills and workflows. Atlas is its visual inspection and review instrument.
+
+The related concepts have distinct responsibilities:
+
+| Concept | Responsibility |
+| --- | --- |
+| **Source knowledge** | Human-authored skill definitions, instructions and supporting material. |
+| **FWL — FUDD Workflow Language** | Human-oriented, structured workflow authoring. |
+| **FWIR — FUDD Workflow Intermediate Representation** | Machine-readable workflow structure, semantics, declarations and provenance. |
+| **FWIR Atlas** | Exploration, inspection, review and comparison of FWIR artifacts. |
+| **Compiler and validation tooling** | Formal checking, capability binding and executable lowering. |
+| **WfOrch — Workflow Orchestration Engine** | Workflow execution infrastructure, including hierarchical finite-state-machine concepts. |
+
+```mermaid
+flowchart LR
+    S[Source knowledge] --> I[FWIR artifacts]
+    L[FWL authoring] --> I
+    I --> A[FWIR Atlas]
+    I --> C[Validation and compilation]
+    C --> W[WfOrch execution]
+```
+
+This is a conceptual view of the ecosystem, not a claim that every integration is already operational. Atlas does not compile FWL, execute workflows or certify their correctness. A structural route walk is not a simulation of runtime behavior, and recorded release eligibility is not an independent Atlas verdict.
+
+## Application architecture
+
+Atlas is a **Wapp**, a web application developed for the [EasyWordy](https://github.com/whatsupfudd/easywordy) execution environment using the [Fuddle](https://github.com/whatsupfudd/fuddle-lang) application model.
+
+The central principle is to **execute application logic and construct HTML on the server, while keeping browser-side code focused on the interactions and graphical operations that benefit from local execution.**
+
+Unlike a conventional client-rendered SPA, the browser does not need a parallel implementation of the server's catalog logic, database models or rendering rules. Initial page construction and subsequent dynamic rendering use the same functional HTML component model.
+
+### Initial page construction
+
+`BuildPage.elm` registers the initial page builder. Reusable Fuddle components compose the Atlas application within the standard `RootLayout` and `MainFrame` scaffolding. The resulting HTML and page resources are published using the EasyWordy deployment infrastructure.
+
+### Dynamic interactions: HTMX over WebSockets
+
+For server-backed operations, Fuddle components declare their interactions through `Html.Htmx`. EasyWordy's shared browser integration carries invocations over an established WebSocket connection. `DynRoutes` dispatches the corresponding server-side Fuddle function.
+
+A dynamic function can return HTML immediately (`Forward`) or invoke a Native Haskell operation (`ExecNative`). In the latter case, a registered Fuddle continuation decodes the Native result and constructs the appropriate HTML fragment. EasyWordy delivers it to the browser, where the HTMX integration applies the targeted DOM update.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser / HTMX
+    participant E as EasyWordy
+    participant F as Fuddle / DynRoutes
+    participant N as Native Haskell
+    participant D as PostgreSQL
+    B->>E: Dynamic invocation over WebSocket
+    E->>F: Dispatch registered action
+    opt Data-dependent operation
+        F->>N: ExecNative (typed JSON parameters)
+        N->>D: Parameterized query via Hasql
+        D-->>N: Revision-scoped data
+        N-->>F: Native result via continuation
+    end
+    F-->>E: Rendered HTML fragment (Forward)
+    E-->>B: HTML update over WebSocket
+    Note over B: HTMX applies targeted DOM swap
+```
+
+The dynamic function associations are declared in [`fwirAtlas.yaml`](fwirAtlas.yaml). The Wapp does not need to implement its own WebSocket protocol or a separate application REST API for these interactions. JSON is used at the Fuddle–Native boundary for data exchange; HTML is the normal response to the browser for server-driven views.
+
+### Division of responsibilities
+
+| Layer | Technology | Role |
+| --- | --- | --- |
+| Application composition and rendering | Fuddle, currently using Elm 0.19.1 | Typed domain structures, reusable HTML components, static pages, dynamic actions and continuations. |
+| Web application runtime | EasyWordy | Application hosting, session infrastructure, function dispatch and Native integration. |
+| Browser interaction | HTMX over WebSockets | Declarative invocations and targeted HTML fragment updates. |
+| Data access and projections | Native Haskell, Aeson, Hasql, Hasql-TH | Request validation, revision-scoped reads and workflow inspection projections. |
+| Persistence | PostgreSQL | Immutable FWIR revisions, source artifacts, digests and shared catalog access. |
+| Specialized browser functionality | JavaScript, SVG, Canvas, CSS | Graph layout and rendering, camera and pointer interaction, local files, clipboard, theme and responsive panels. |
+
+Fuddle is currently implemented through ordinary Elm syntax and the transitional [Fuddle support libraries](https://github.com/whatsupfudd/fd_earlysup), including `Html.String`, `Html.StaticRender`, `FunctionRouter` and `Html.Htmx`. This is not the conventional browser-side Elm Architecture: Elm is used here to implement the Fuddle server-side rendering and execution model.
+
+## Repository organization
+
+```text
+ai_fwiratlas/
+├── Wapp/
+│   ├── elm.json
+│   ├── resources/
+│   │   ├── css/atlas.css
+│   │   └── js/atlas-browser.js
+│   └── wapp/
+│       ├── BuildPage.elm
+│       ├── DynRoutes.elm
+│       ├── RootLayout.elm
+│       ├── Intl/
+│       └── FwirAtlas/
+│           ├── Config.elm
+│           ├── MainFrame.elm
+│           ├── Pages/
+│           ├── Components/
+│           ├── Domain/
+│           └── Actions/
+├── Native/
+│   ├── package.yaml
+│   ├── stack.yaml
+│   ├── src/Wapp/Apps/FwirAtlas/
+│   ├── sql/
+│   ├── tools/
+│   └── test/
+├── scripts/
+├── tests/
+├── fwirAtlas.yaml
+└── project.sh
+```
+
+Suggested starting points for developers:
+
+| To understand... | Start here |
+| --- | --- |
+| Page construction | [`BuildPage.elm`](Wapp/wapp/BuildPage.elm), [`Pages/Atlas.elm`](Wapp/wapp/FwirAtlas/Pages/Atlas.elm) |
+| Dynamic routing and continuation handling | [`DynRoutes.elm`](Wapp/wapp/DynRoutes.elm), [`Actions/Catalog.elm`](Wapp/wapp/FwirAtlas/Actions/Catalog.elm) |
+| HTMX-connected HTML components | [`Components/Catalog.elm`](Wapp/wapp/FwirAtlas/Components/Catalog.elm) |
+| Interactive graph and local explorer | [`atlas-browser.js`](Wapp/resources/js/atlas-browser.js) |
+| Native operation and database boundaries | [`Ops.hs`](Native/src/Wapp/Apps/FwirAtlas/Ops.hs), [`Statements.hs`](Native/src/Wapp/Apps/FwirAtlas/Statements.hs) |
+| FWIR inspection and comparison logic | [`Projection.hs`](Native/src/Wapp/Apps/FwirAtlas/Projection.hs) |
+
+## Getting started
+
+Atlas is intended to be built and hosted within an EasyWordy/FUDD development workspace. It is not a standalone Node.js application.
+
+### Development requirements
+
+- EasyWordy and its shared Wapp runtime, with a compatible Native loader and `ew-general` library.
+- Elm 0.19.1 and the local Fuddle/HTML rendering libraries referenced by [`Wapp/elm.json`](Wapp/elm.json).
+- GHC and Stack using the same package universe and shared-library build configuration as the EasyWordy host.
+- PostgreSQL 14 or later, `psql` and Python 3 for the development catalog and fixture tooling.
+
+### Build and deploy
+
+```sh
+git clone https://github.com/whatsupfudd/ai_fwiratlas.git
+cd ai_fwiratlas
+```
+
+1. Resolve the FUDD workspace paths in `Wapp/elm.json` and `Native/stack.yaml`.
+2. Initialize a disposable PostgreSQL database using [`Native/sql/001_catalog.sql`](Native/sql/001_catalog.sql) as a migration administrator. Provision a separate restricted Wapp login with the `atlas_shared_reader` role; do not use the schema owner as the Wapp login.
+3. Build and test `fwir-atlas-native` within the host-compatible Stack environment. Verify the Native registration adapter against the installed loader before publishing the shared library under the `fwiratlas` identifier.
+4. Compile `BuildPage` and `DynRoutes` using the existing FUDD Wapp build process. Render the `atlas` static entry point to `app/index.html`, publish `js/dynRouter.js` and the page resources.
+5. Configure the application UUID, resource/API locations, deployment root and database connection in the Wapp configuration. Supply real credentials through the approved deployment mechanism. Register `fwirAtlas.yaml` with EasyWordy, keeping `DynRoutes` as the first library.
+
+The Native library's compiler, package IDs, RTS and ABI must be compatible with the host. The checked-in workspace paths and deployment configuration are not portable defaults.
+
+### Explore the example workflow
+
+The repository provides two example FWIR revisions: [`tests/specimen.json`](tests/specimen.json) and [`tests/specimen-rev2.json`](tests/specimen-rev2.json), together with [`tests/SKILL.md`](tests/SKILL.md).
+
+Open the first JSON file in the Wapp, attach the Markdown source, select a state and walk the declared routes. The Semantics, Assurance and Source views provide complementary perspectives on the same specification.
+
+To exercise the persistent catalog, import the fixtures using the trusted administrative utility. For example, from the project root using Bash and an administrator's configured database connection:
+
+```sh
 set -o pipefail
-python3 Natives/tools/import_revision.py atlas-smoke \
+python3 Native/tools/import_revision.py atlas-smoke \
   11111111-1111-4111-8111-111111111111 \
   22222222-2222-4222-8222-222222222222 1 tests/specimen.json \
   --source tests/SKILL.md --share | psql -X -v ON_ERROR_STOP=1 atlas_catalog
-python3 Natives/tools/import_revision.py atlas-smoke \
+
+python3 Native/tools/import_revision.py atlas-smoke \
   11111111-1111-4111-8111-111111111111 \
   33333333-3333-4333-8333-333333333333 2 tests/specimen-rev2.json \
   --source tests/SKILL.md --share | psql -X -v ON_ERROR_STOP=1 atlas_catalog
-python3 Natives/tools/import_revision.py atlas-smoke \
-  11111111-1111-4111-8111-111111111111 \
-  44444444-4444-4444-8444-444444444444 3 tests/specimen.json \
-  | psql -X -v ON_ERROR_STOP=1 atlas_catalog
-psql -X -v ON_ERROR_STOP=1 atlas_catalog -f Natives/sql/002_dev_assertions.sql
 ```
 
-The assertion script requires a role with SET ROLE privileges for
-`atlas_shared_reader`, plus migration-owner privileges. The generator validates
-basic specimen shape, unique identities, duplicate JSON keys, size and source
-hash. It emits an atomic transaction; duplicate revision UUID/number fails
-rather than replacing history. By default import is private. The fixture third
-revision should not appear in history or resolve by ID. SQL assertions test
-immutability, private exclusion, and lack of direct table access. `--share`
-is explicitly intended for non-confidential fixtures. Do not use it indiscriminately.
+In Atlas, open **Catalog & server review**, browse the shared catalog, inspect the example workflow and compare its revisions. Use only non-confidential test specimens with `--share`.
 
-Revoke a share as a trusted owner (copies already returned cannot be recalled):
+## Current development status
 
-```sql
-delete from atlas_catalog.shared_revisiontb
-where revision_fk = (select uid from atlas_catalog.revisiontb
-                      where public_id = '22222222-2222-4222-8222-222222222222');
-```
+Atlas is under active development. The repository contains the interactive explorer and server-side Wapp implementation, with a read-only Native catalog and initial revision comparison functionality. It targets the FWIR v0.1 specimen structure; it is not a complete normative FWIR validator.
 
-## Wire contract
+The persistent catalog currently uses an isolated integration schema rather than the authoritative Skills Factory catalog. Its shared-revision access model is intended for non-confidential development data. Private or multi-tenant deployment requires trusted principal propagation from EasyWordy, revision-level authorization and review of server logging. Local inspection does not submit selected files; explicit server review does.
 
-`ExecNative { package = "skills.atlas", action = "states", rcpt = "loaded", params = ... }`
+Structural comparisons can include changes to metadata and provenance and do not establish executable or semantic equivalence. The supplied contract checks, browser smoke tests, Haskell projection tests and SQL assertions are intended to support integration verification. A compatible build, Native ABI loading, database permissions and live WebSocket fragment updates must be verified in the target environment before production deployment.
 
-```json
-{"workflow":"","revision":"22222222-2222-4222-8222-222222222222","otherRevision":"","query":"","category":"capabilities","selector":"","page":1,"limit":30}
-```
+Further development focuses on authoritative Skills Factory revision integration, richer source and validation evidence, finer-grained server-rendered inspection views, semantic workflow comparison and links to compiled and executable workflow artifacts.
 
-All fields are accepted with defaults in Haskell; the Fuddle form emits all
-fields. `revision` is required for revision-specific actions, `workflow` for
-revisions, both `revision` and `otherRevision` for compare. Native result:
-`{"ok":true,"request":{...},"data":{...}}` or
-`{"ok":false,"code":"not_found","message":"Revision not found or not shared."}`.
-For `catalog`/`revisions`, data has items/page/limit/hasMore. Revision views
-return workflow/revision/sha256/result. Compare returns revision/otherRevision/
-result. Source has separate paged sections and lines; source hash status is
-not_attached, unverified, match, or mismatch. Document result contains UTF-8 JSON
-text, not a browser-executed script. Server results do not claim that the
-browser's text transfer preserves the artifact's byte-level digest.
+## Related projects
 
-| Action | Inputs beyond common page/limit | Result |
-|---|---|---|
-| catalog | query | latest shared revision per workflow |
-| revisions | workflow | shared revision history |
-| open | revision | summary, recorded validation and catalog counts |
-| topology | revision | nodes and all declared routes |
-| states | revision, query | bounded state cards |
-| state | revision, selector (identity) | declaration, paged inbound/outbound |
-| semantics | revision, category, query | bounded definition index |
-| definition | revision, category, selector (zero-based) | exact declaration |
-| assurance | revision, query | recorded issues and eligibility |
-| source | revision | declared coverage, source attachment/hash/lines |
-| compare | revision, otherRevision | added/removed/changed states and top-level changes |
-| document | revision | stored FWIR JSON for graph import |
+- [EasyWordy](https://github.com/whatsupfudd/easywordy) — Wapp hosting and execution infrastructure.
+- [Fuddle language](https://github.com/whatsupfudd/fuddle-lang) — functional application language development.
+- [Fuddle compiler](https://github.com/whatsupfudd/fuddle-compiler) — dedicated Fuddle compilation tooling under development.
+- [Fuddle early support libraries](https://github.com/whatsupfudd/fd_earlysup) — transitional Elm-based Wapp development support.
+- [AI HFSM](https://github.com/whatsupfudd/ai_hfsm) — workflow orchestration and hierarchical state-machine demonstration work.
+- [HBDoc](https://github.com/whatsupfudd/01_HBDoc) — structured knowledge and document management.
 
-## Tests and status
+---
 
-Executed in this environment:
-
-```bash
-python3 tests/check_contract.py
-python3 tests/check_native.py
-node tests/browser-smoke.cjs
-python3 tests/local-ui-smoke.py /path/to/prototype_1.html
-```
-
-All four checks passed.
-The Chromium harness uses the original prototype DOM and a mock Native-returned
-HTML fragment, not compiled Fuddle output or live EW. GHC, Stack, Cabal, Elm and
-PostgreSQL executables are unavailable in this environment. Haskell compile,
-Hasql-TH parsing/type checking, SQL execution, dynamic ABI loading, actual HTMX
-form envelope/continuation/swap integration, and real payload limits remain
-unverified. Run these before integration signoff. The catalog controls are an
-initial server-side view in the existing overlay, not a full redesigned
-server-driven workspace. No source-of-truth integration with DB-04 is claimed.
+FWIR Atlas is part of the FUDD ecosystem's effort to make AI-assisted systems more structured, understandable and amenable to rigorous software engineering.
