@@ -1,0 +1,149 @@
+{
+  "schema": "FWIR 0.1",
+  "identity": {
+    "name": "atlas-smoke",
+    "displayName": "Atlas smoke fixture",
+    "domain": "test"
+  },
+  "representationStatus": "draft",
+  "root": {
+    "initial": "prepare",
+    "states": [
+      {
+        "identity": "prepare",
+        "label": "Prepare",
+        "body": {
+          "kind": "pure",
+          "operation": "test.prepare"
+        },
+        "metadata": {
+          "sourceStep": 1
+        },
+        "cases": [
+          {
+            "on": "done",
+            "handoff": "ready"
+          }
+        ],
+        "routes": [
+          {
+            "on": "ready",
+            "control": {
+              "target": {
+                "kind": "goto",
+                "state": "approve"
+              }
+            }
+          }
+        ],
+        "provenance": [
+          {
+            "path": "SKILL.md",
+            "startLine": 1,
+            "endLine": 2
+          }
+        ]
+      },
+      {
+        "identity": "approve",
+        "label": "Approve",
+        "body": {
+          "kind": "approval",
+          "policy": "test.approval"
+        },
+        "metadata": {
+          "sourceStep": 2
+        },
+        "cases": [
+          {
+            "on": "accepted",
+            "handoff": "success"
+          }
+        ],
+        "routes": [
+          {
+            "on": "success",
+            "control": {
+              "target": {
+                "kind": "goto",
+                "state": "finish"
+              }
+            }
+          }
+        ],
+        "provenance": [
+          {
+            "path": "SKILL.md",
+            "startLine": 2,
+            "endLine": 3
+          }
+        ]
+      },
+      {
+        "identity": "finish",
+        "label": "Finish",
+        "body": {
+          "kind": "terminal",
+          "outcome": "success"
+        },
+        "metadata": {
+          "sourceStep": "termination"
+        },
+        "routes": [],
+        "provenance": [
+          {
+            "path": "SKILL.md",
+            "startLine": 4,
+            "endLine": 4
+          }
+        ]
+      }
+    ]
+  },
+  "policies": [
+    {
+      "ref": "test.approval",
+      "statement": "Recorded test policy",
+      "strength": "required"
+    }
+  ],
+  "pureOperations": [
+    {
+      "ref": "test.prepare",
+      "notes": "Fixture only"
+    }
+  ],
+  "validation": {
+    "releaseEligible": false,
+    "issues": [
+      {
+        "severity": "blocking",
+        "code": "TEST-1",
+        "message": "Fixture finding"
+      }
+    ]
+  },
+  "source": {
+    "uploadedFilename": "SKILL.md",
+    "lineCount": 4,
+    "sha256": "ad8256de16efb9d2d32c67fd920a598d91ac766e76f9f4febeb113daa48220cb"
+  },
+  "provenance": {
+    "sourceCoverage": [
+      {
+        "section": "Preparation",
+        "lines": [
+          1,
+          2
+        ]
+      },
+      {
+        "section": "Approval and finish",
+        "lines": [
+          3,
+          4
+        ]
+      }
+    ]
+  }
+}

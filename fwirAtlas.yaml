@@ -1,0 +1,75 @@
+# FWIR Atlas. Deployment values are provisional; align Config.elm with uid.
+uid: 6e88506a-324c-4a12-8b13-291039cdec9c
+label: FWIR Atlas
+rootPath: Fudd/SkillsFactory/FwirAtlas/build
+locales:
+  - en
+libs:
+  - DynRoutes: js/dynRouter.js
+  - Natives: fwiratlas
+# Replace with the deployment-approved restricted login. Never use the schema owner.
+db:
+  dbname: atlas_catalog
+  user: atlas_wapp
+  host: dbhost
+  password: REPLACE_VIA_DEPLOYMENT_CONFIGURATION
+functions:
+  - id: home
+    action:
+      FileVerbatim: app/index.html
+  - id: atlasReview
+    action:
+      Function:
+        DynRoutes: atlasReview
+  - id: atlasReviewHelp
+    action:
+      Function:
+        DynRoutes: atlasReviewHelp
+  - id: atlasCatalog
+    action:
+      Function:
+        DynRoutes: atlasCatalog
+  - id: atlasRevisions
+    action:
+      Function:
+        DynRoutes: atlasRevisions
+  - id: atlasOpen
+    action:
+      Function:
+        DynRoutes: atlasOpen
+  - id: atlasTopology
+    action:
+      Function:
+        DynRoutes: atlasTopology
+  - id: atlasStates
+    action:
+      Function:
+        DynRoutes: atlasStates
+  - id: atlasState
+    action:
+      Function:
+        DynRoutes: atlasState
+  - id: atlasSemantics
+    action:
+      Function:
+        DynRoutes: atlasSemantics
+  - id: atlasDefinition
+    action:
+      Function:
+        DynRoutes: atlasDefinition
+  - id: atlasAssurance
+    action:
+      Function:
+        DynRoutes: atlasAssurance
+  - id: atlasSource
+    action:
+      Function:
+        DynRoutes: atlasSource
+  - id: atlasCompare
+    action:
+      Function:
+        DynRoutes: atlasCompare
+  - id: atlasDocument
+    action:
+      Function:
+        DynRoutes: atlasDocument

@@ -1,0 +1,52 @@
+name: fwir-atlas-native
+version: 0.1.0.0
+license: BSD-3-Clause
+extra-source-files:
+  - test/fixtures/specimen.json
+# Build inside the identical package universe as the EasyWordy host.
+
+default-extensions:
+- OverloadedStrings
+- DuplicateRecordFields
+- OverloadedRecordDot
+
+dependencies:
+  - base >= 4.17 && < 5
+  - aeson >= 2
+  - bytestring
+  - containers
+  - text
+  - uuid
+  - vector
+  - hasql
+  - hasql-pool
+  - hasql-th
+  - ew-general
+
+ghc-options:
+# - -Wall
+# - -Wunused-matches
+- -Wcompat
+- -Widentities
+- -Wincomplete-record-updates
+- -Wincomplete-uni-patterns
+#- -Wmissing-export-lists
+- -Wmissing-home-modules
+- -Wpartial-fields
+- -Wredundant-constraints
+
+library:
+  source-dirs: src
+  exposed-modules:
+    - Wapp.Apps.FwirAtlas.ModulesDef
+    - Wapp.Apps.FwirAtlas.Types
+    - Wapp.Apps.FwirAtlas.Projection
+    - Wapp.Apps.FwirAtlas.Read
+    - Wapp.Apps.FwirAtlas.Ops
+    - Wapp.Apps.FwirAtlas.Statements
+
+tests:
+  projections:
+    main: Main.hs
+    source-dirs: test
+    dependencies: [fwir-atlas-native]
